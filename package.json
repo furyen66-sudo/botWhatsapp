@@ -1,0 +1,24 @@
+{
+  "name": "nutrition-whatsapp-bot",
+  "version": "1.0.0",
+  "description": "Bot de WhatsApp Business Cloud API para un consultorio de nutricion.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "nodejs",
+    "express",
+    "whatsapp",
+    "meta",
+    "nutrition"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}
