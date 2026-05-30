@@ -44,6 +44,7 @@ Cuando corresponde, aclara que la informacion es orientativa y no reemplaza una 
 - `server.js`
 - `.env.example`
 - `.gitignore`
+- `render.yaml`
 - `README.md`
 
 ## Instalacion
@@ -117,7 +118,7 @@ Despues de verificar el webhook, asegurate de suscribirte al campo `messages`.
 
 1. Crear un nuevo `Web Service` en Render.
 2. Conectar este repositorio.
-3. Configurar entorno `Node`.
+3. Render puede detectar automaticamente la configuracion desde `render.yaml`.
 4. Agregar las variables de entorno del archivo `.env.example` con tus valores reales.
 5. Render ejecutara el proyecto con:
 
@@ -126,6 +127,8 @@ npm start
 ```
 
 El servidor escucha en `process.env.PORT || 3000`, por lo que es compatible con Render.
+
+Si preferis no usar `render.yaml`, tambien podes crear el servicio manualmente con runtime `Node` y comando de inicio `npm start`.
 
 ## Notas de implementacion
 
