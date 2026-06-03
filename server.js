@@ -14,6 +14,13 @@ const REQUIRED_ENV_VARS = [
   'GRAPH_API_VERSION'
 ];
 
+const APPOINTMENT_LINK = 'https://licsoler.site.agendapro.com/ar';
+const COVERED_INSURANCES = (process.env.COVERED_OBRAS_SOCIALES || '')
+  .split(',')
+  .map((item) => normalizeText(item))
+  .filter(Boolean);
+const userStates = new Map();
+
 function validateEnv() {
   const missing = REQUIRED_ENV_VARS.filter((key) => !process.env[key]);
 
@@ -39,160 +46,155 @@ function includesAny(text, keywords) {
   return keywords.some((keyword) => text.includes(keyword));
 }
 
-function withDisclaimer(message) {
-  return `${message}\n\nLa informacion brindada por este chat es orientativa y no reemplaza una consulta nutricional personalizada.`;
+function getMainMenuMessage() {
+  return [
+    'Hola!',
+    '',
+    'Gracias por comunicarte con Lic. Celia Soler, Nutricionista.',
+    '',
+    'Atencion presencial en Clinica El Castano - Consultorios externos (San Luis y Estados Unidos, San Juan).',
+    '',
+    'Si queres reservar un turno, podes hacerlo directamente desde el siguiente enlace:',
+    '',
+    APPOINTMENT_LINK,
+    '',
+    'Si necesitas ayuda, elegi una opcion:',
+    '',
+    '1. Consultar cobertura de obra social',
+    '2. Hablar con Celia',
+    '',
+    'Te responderemos a la brevedad.'
+  ].join('\n');
 }
 
-function getBotResponse(text) {
+function getInsurancePromptMessage() {
+  return [
+    'Perfecto',
+    '',
+    'Por favor, escribi el nombre de tu obra social y te confirmare si tiene cobertura.',
+    '',
+    'Si trabajamos con ella, tambien te informare la documentacion necesaria para gestionar la autorizacion.'
+  ].join('\n');
+}
+
+function getTalkToCeliaMessage() {
+  return [
+    'Perfecto!',
+    '',
+    'Dejame tu consulta o contame brevemente cual es tu objetivo, y Celia te respondera a la brevedad.',
+    '',
+    'Quedo atenta.'
+  ].join('\n');
+}
+
+function getCoveredInsuranceMessage() {
+  return [
+    'Trabajamos con esa obra social.',
+    '',
+    'Valores:',
+    '* Consulta o control: $15.000',
+    '* Primera consulta + plan alimentario: $30.000',
+    '',
+    'Para la atencion necesitaremos:',
+    'DNI',
+    'Numero de afiliado/a',
+    'Token (si corresponde)',
+    '',
+    'Podes reservar tu turno aqui:',
+    '',
+    APPOINTMENT_LINK
+  ].join('\n');
+}
+
+function getUncoveredInsuranceMessage() {
+  return [
+    'Actualmente no trabajo con esa obra social.',
+    '',
+    'De todas formas, podes atenderte de manera particular:',
+    '',
+    '* Consulta o control: $30.000',
+    '* Primera consulta + plan alimentario: $60.000',
+    '',
+    'Reserva tu turno aqui:',
+    '',
+    APPOINTMENT_LINK
+  ].join('\n');
+}
+
+function getCeliaFollowUpMessage() {
+  return 'Gracias por tu mensaje. Celia te respondera a la brevedad.';
+}
+
+function isGreeting(text) {
+  return includesAny(text, [
+    'hola',
+    'buenas',
+    'buen dia',
+    'buenos dias',
+    'buenas tardes',
+    'buenas noches'
+  ]);
+}
+
+function isInsuranceMessage(text) {
+  return includesAny(text, ['obra social', 'cobertura', 'cubre', 'autorizacion']);
+}
+
+function hasInsuranceCoverage(text) {
+  if (COVERED_INSURANCES.length === 0) {
+    return false;
+  }
+
+  return COVERED_INSURANCES.some(
+    (insurance) => text.includes(insurance) || insurance.includes(text)
+  );
+}
+
+function getBotResponse(text, from) {
   const normalizedText = normalizeText(text);
+  const currentState = userStates.get(from);
 
   if (!normalizedText) {
-    return 'Gracias por escribir al consultorio de nutricion. Recibimos tu consulta. Podes escribir "turno", "horarios", "ubicacion", "online", "precios" o "primera consulta" para recibir informacion.';
+    return getMainMenuMessage();
+  }
+
+  if (currentState === 'awaiting_insurance_name') {
+    userStates.delete(from);
+    return hasInsuranceCoverage(normalizedText)
+      ? getCoveredInsuranceMessage()
+      : getUncoveredInsuranceMessage();
+  }
+
+  if (currentState === 'awaiting_celia_message') {
+    userStates.set(from, 'awaiting_celia_message');
+    return getCeliaFollowUpMessage();
+  }
+
+  if (normalizedText === '1' || isInsuranceMessage(normalizedText)) {
+    userStates.set(from, 'awaiting_insurance_name');
+    return getInsurancePromptMessage();
   }
 
   if (
-    includesAny(normalizedText, [
-      'hola',
-      'buenas',
-      'buen dia',
-      'buenos dias',
-      'buenas tardes',
-      'buenas noches'
-    ])
+    normalizedText === '2' ||
+    includesAny(normalizedText, ['hablar con celia', 'hablar con la nutricionista', 'hablar con celia soler'])
   ) {
-    return [
-      'Hola, gracias por comunicarte con el consultorio de nutricion.',
-      'Estas son algunas opciones disponibles:',
-      '1. Solicitar turno',
-      '2. Consultar horarios',
-      '3. Consultar ubicacion',
-      '4. Consultar atencion online',
-      '5. Consultar precios',
-      '6. Primera consulta',
-      '7. Reprogramar turno'
-    ].join('\n');
-  }
-
-  if (includesAny(normalizedText, ['cancelar', 'reprogramar', 'cambiar turno'])) {
-    return 'Podes solicitar la reprogramacion o cancelacion de tu turno indicando tu nombre completo, el dia del turno y el nuevo horario preferido.';
-  }
-
-  if (includesAny(normalizedText, ['primera consulta'])) {
-    return [
-      'La primera consulta nutricional suele incluir:',
-      '- Entrevista inicial',
-      '- Evaluacion de habitos',
-      '- Definicion de objetivos',
-      '- Revision de antecedentes relevantes',
-      '- Organizacion de un plan alimentario personalizado'
-    ].join('\n');
-  }
-
-  if (includesAny(normalizedText, ['turno', 'cita', 'consulta', 'agendar', 'reservar'])) {
-    return [
-      'Podes solicitar un turno enviando estos datos:',
-      '- Nombre completo',
-      '- Motivo de consulta',
-      '- Si preferis atencion online o presencial',
-      '- Tu disponibilidad horaria'
-    ].join('\n');
-  }
-
-  if (includesAny(normalizedText, ['horario', 'horarios'])) {
-    return [
-      'Los horarios de atencion son:',
-      'Lunes a viernes de 9:00 a 18:00',
-      'Sabados de 9:00 a 13:00',
-      'Si queres, tambien podemos ayudarte a coordinar un turno segun tu disponibilidad.'
-    ].join('\n');
-  }
-
-  if (includesAny(normalizedText, ['ubicacion', 'direccion'])) {
-    return [
-      'El consultorio atiende en una ubicacion centrica de facil acceso.',
-      'Direccion de referencia: Av. Principal 123, piso 2, oficina B.',
-      'Si queres, podes pedirnos tambien el link de Google Maps.'
-    ].join('\n');
-  }
-
-  if (includesAny(normalizedText, ['online', 'virtual', 'videollamada'])) {
-    return 'Realizamos consultas online por videollamada. Luego de la consulta, el plan o seguimiento puede enviarse de forma digital.';
-  }
-
-  if (includesAny(normalizedText, ['presencial'])) {
-    return 'Tambien realizamos consultas presenciales en el consultorio. Si queres, te compartimos horarios y disponibilidad.';
-  }
-
-  if (includesAny(normalizedText, ['precio', 'precios', 'valor', 'costo', 'arancel'])) {
-    return 'Los valores pueden variar segun el tipo de consulta y seguimiento. Si queres, te compartimos la informacion actualizada para primera consulta y controles.';
-  }
-
-  if (includesAny(normalizedText, ['control', 'seguimiento', 'revision'])) {
-    return 'Los controles de seguimiento sirven para revisar avances, ajustar el plan y resolver dudas segun la evolucion de cada paciente.';
-  }
-
-  if (includesAny(normalizedText, ['plan alimentario', 'plan', 'dieta', 'menu'])) {
-    return withDisclaimer(
-      'Los planes alimentarios se realizan de forma personalizada, segun objetivos, habitos, estado de salud y preferencias de cada persona.'
-    );
-  }
-
-  if (includesAny(normalizedText, ['bajar de peso', 'descenso de peso', 'adelgazar'])) {
-    return withDisclaimer(
-      'El consultorio puede acompanarte en procesos de descenso de peso con un enfoque personalizado, sostenible y saludable.'
-    );
+    userStates.set(from, 'awaiting_celia_message');
+    return getTalkToCeliaMessage();
   }
 
   if (
-    includesAny(normalizedText, [
-      'aumentar masa',
-      'masa muscular',
-      'volumen',
-      'musculo'
-    ])
+    isGreeting(normalizedText) ||
+    includesAny(normalizedText, ['turno', 'reservar', 'agendar', 'consulta'])
   ) {
-    return withDisclaimer(
-      'Tambien se puede trabajar en estrategias de alimentacion para aumento de masa muscular, considerando actividad fisica, horarios y objetivos.'
-    );
+    return getMainMenuMessage();
   }
 
-  if (includesAny(normalizedText, ['deportiva', 'deporte', 'entrenamiento', 'gym'])) {
-    return withDisclaimer(
-      'Se realizan consultas orientadas a nutricion deportiva y rendimiento, adaptadas al tipo de entrenamiento y objetivos personales.'
-    );
+  if (includesAny(normalizedText, ['clinica', 'castano', 'san luis', 'estados unidos', 'san juan'])) {
+    return getMainMenuMessage();
   }
 
-  if (
-    includesAny(normalizedText, [
-      'diabetes',
-      'hipertension',
-      'colesterol',
-      'celiaquia',
-      'embarazo',
-      'resistencia a la insulina',
-      'tiroides'
-    ])
-  ) {
-    return 'Podemos orientarte en la consulta, pero para recomendaciones especificas es importante evaluar tu caso, antecedentes y estudios. Este chat no reemplaza una consulta profesional.';
-  }
-
-  if (includesAny(normalizedText, ['pago', 'transferencia', 'efectivo', 'mercado pago'])) {
-    return 'Los medios de pago disponibles son transferencia bancaria, efectivo y Mercado Pago. Si queres, te indicamos las opciones vigentes al confirmar el turno.';
-  }
-
-  if (
-    includesAny(normalizedText, [
-      'que debo llevar',
-      'que tengo que llevar',
-      'llevar',
-      'estudios',
-      'medicacion'
-    ])
-  ) {
-    return 'Para la consulta podes llevar estudios recientes si tenes, medicacion actual si corresponde y cualquier informacion medica relevante.';
-  }
-
-  return 'Gracias por escribir al consultorio de nutricion. Recibimos tu consulta. Podes escribir "turno", "horarios", "ubicacion", "online", "precios" o "primera consulta" para recibir informacion.';
+  return getMainMenuMessage();
 }
 
 async function sendWhatsAppMessage(to, body) {
@@ -263,7 +265,7 @@ app.post('/webhook', async (req, res) => {
 
   console.log('Mensaje entrante recibido para procesamiento.');
 
-  const botResponse = getBotResponse(incomingText);
+  const botResponse = getBotResponse(incomingText, from);
   await sendWhatsAppMessage(from, botResponse);
 
   return res.sendStatus(200);

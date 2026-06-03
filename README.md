@@ -1,6 +1,6 @@
-# Bot de WhatsApp para consultorio de nutricion
+# Bot de WhatsApp para Lic. Celia Soler
 
-Proyecto simple en `Node.js` + `Express` para recibir mensajes desde `WhatsApp Business Cloud API` por webhook y responder consultas frecuentes de un consultorio de nutricion.
+Proyecto simple en `Node.js` + `Express` para recibir mensajes desde `WhatsApp Business Cloud API` por webhook y responder consultas del consultorio de Lic. Celia Soler, Nutricionista.
 
 Esta version esta pensada para ser mas simple, limpia y facil de deployar en Render.
 
@@ -8,26 +8,15 @@ Esta version esta pensada para ser mas simple, limpia y facil de deployar en Ren
 
 - Verifica el webhook de Meta en `GET /webhook`
 - Recibe mensajes de WhatsApp en `POST /webhook`
-- Detecta palabras clave en el texto del usuario
-- Responde consultas frecuentes sobre:
-  - turnos
-  - horarios de atencion
-  - ubicacion del consultorio
-  - atencion online o presencial
-  - precios
-  - primera consulta nutricional
-  - controles de seguimiento
-  - reprogramacion o cancelacion de turnos
+- Muestra un mensaje inicial con el enlace de turnos
+- Ofrece 2 opciones:
+  - consultar cobertura de obra social
+  - hablar con Celia
+- Permite responder si una obra social tiene cobertura segun una lista configurable
 
 ## Alcance y limites
 
-El bot esta orientado a un consultorio de nutricion y brinda informacion general.
-
-No diagnostica enfermedades.
-No indica tratamientos medicos.
-No entrega dietas personalizadas completas por chat.
-
-Cuando corresponde, aclara que la informacion es orientativa y no reemplaza una consulta profesional.
+El bot esta orientado al canal de WhatsApp del consultorio y funciona como asistente inicial de contacto.
 
 ## Stack
 
@@ -67,6 +56,7 @@ VERIFY_TOKEN=mi_token_de_verificacion_123
 WHATSAPP_TOKEN=token_de_meta
 PHONE_NUMBER_ID=phone_number_id_de_meta
 GRAPH_API_VERSION=v20.0
+COVERED_OBRAS_SOCIALES=osde,swiss medical,galeno
 ```
 
 Descripcion:
@@ -76,6 +66,7 @@ Descripcion:
 - `WHATSAPP_TOKEN`: token de acceso de WhatsApp Cloud API
 - `PHONE_NUMBER_ID`: identificador del numero configurado en Meta
 - `GRAPH_API_VERSION`: version de Graph API a utilizar
+- `COVERED_OBRAS_SOCIALES`: lista separada por comas con las obras sociales que si tienen cobertura
 
 ## Ejecutar localmente
 
@@ -134,9 +125,6 @@ Si preferis no usar `render.yaml`, tambien podes crear el servicio manualmente c
 
 - El bot usa `fetch` nativo de Node.js para enviar mensajes a la Cloud API.
 - No guarda datos personales en archivos ni en base de datos.
+- Mantiene solo un estado temporal en memoria por numero para saber si espera una obra social o un mensaje para Celia.
 - Si llega un webhook sin `messages`, responde `200` para evitar reintentos innecesarios.
 - La logica de respuestas vive en la funcion `getBotResponse(text)`.
-
-## Importante
-
-La informacion brindada por este bot es orientativa y no reemplaza una consulta nutricional personalizada.
